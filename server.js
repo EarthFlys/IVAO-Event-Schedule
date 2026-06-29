@@ -277,7 +277,7 @@ app.get('/api/workplan', async (req, res) => {
     try {
         const { zone } = req.query;
         let snapshot;
-        if (zone && ['IN', 'XE', 'TH'].includes(zone.toUpperCase())) {
+        if (zone && ['IN', 'XE', 'TH', 'ID'].includes(zone.toUpperCase())) {
             snapshot = await workplanCol().where('zone', '==', zone.toUpperCase()).get();
         } else {
             snapshot = await workplanCol().get();
@@ -306,10 +306,10 @@ app.get('/api/workplan/:id', async (req, res) => {
 app.post('/api/workplan', requireStaff, async (req, res) => {
     try {
         const id = uuidv4();
-        const allowedZones = ['IN', 'XE', 'TH'];
+        const allowedZones = ['IN', 'XE', 'TH', 'ID'];
         const zone = (req.body.zone || '').toUpperCase();
         if (!allowedZones.includes(zone)) {
-            return res.status(400).json({ error: 'Invalid zone. Must be IN, XE, or TH.' });
+            return res.status(400).json({ error: 'Invalid zone. Must be IN, XE, TH, or ID.' });
         }
         if (!req.body.title) {
             return res.status(400).json({ error: 'Title is required' });

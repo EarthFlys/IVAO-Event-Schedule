@@ -12,16 +12,13 @@ const App = (() => {
         const app = document.getElementById('app');
         if (!app) return;
 
-        // Close mobile menu
         const navLinks = document.getElementById('nav-links');
         if (navLinks) navLinks.classList.remove('open');
 
-        // Stop planner sync if navigating away
         if (typeof Planner !== 'undefined' && !hash.startsWith('/planner')) {
             Planner.destroy();
         }
 
-        // Update active nav link
         document.querySelectorAll('.nav-link').forEach(link => {
             const page = link.dataset.page;
             link.classList.toggle('active',
@@ -32,11 +29,9 @@ const App = (() => {
             );
         });
 
-        // ── Page transition: fade out ──
         app.classList.add('page-exit');
         await new Promise(r => setTimeout(r, 60));
 
-        // Route matching
         if (hash === '/' || hash === '') {
             renderDashboard(app);
         } else if (hash === '/calendar') {
@@ -65,7 +60,6 @@ const App = (() => {
             app.innerHTML = Components.emptyState('Page Not Found', 'The page you are looking for does not exist.');
         }
 
-        // ── Page transition: fade in ──
         app.classList.remove('page-exit');
         app.classList.add('page-enter');
         requestAnimationFrame(() => {
@@ -73,7 +67,7 @@ const App = (() => {
                 app.classList.add('page-enter-active');
                 setTimeout(() => {
                     app.classList.remove('page-enter', 'page-enter-active');
-                }, 150);
+                }, 200);
             });
         });
 
@@ -84,43 +78,90 @@ const App = (() => {
     // ── Dashboard ──────────────────────────────────────────────
     function renderDashboard(app) {
         app.innerHTML = `
-            <section class="page-hero">
+            <section class="dashboard-hero">
                 <div class="container">
-                    <h1 class="page-hero-title">Event Dashboard</h1>
-                    <p class="page-hero-sub">Browse and manage upcoming IVAO Thailand events</p>
+                    <div class="dashboard-hero-grid">
+                        <div>
+                            <div class="hero-badge">
+                                <span class="hero-badge-dot"></span>
+                                IVAO Event Department
+                            </div>
+                            <h1 class="hero-title">Event Dashboard</h1>
+                            <p class="hero-subtitle">Browse and manage virtual aviation events across Thailand, India, Indonesia & Indo XE divisions.</p>
+                            <div class="hero-stats-row" id="hero-quick-stats">
+                                <div class="hero-stat">
+                                    <div class="hero-stat-value" id="qs-total">--</div>
+                                    <div class="hero-stat-label">Total Events</div>
+                                </div>
+                                <div class="hero-divider"></div>
+                                <div class="hero-stat">
+                                    <div class="hero-stat-value" id="qs-live">--</div>
+                                    <div class="hero-stat-label">Live Now</div>
+                                </div>
+                                <div class="hero-divider"></div>
+                                <div class="hero-stat">
+                                    <div class="hero-stat-value" id="qs-upcoming">--</div>
+                                    <div class="hero-stat-label">Upcoming</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="hero-zone-summary" style="display:none;"></div>
+                    </div>
                 </div>
             </section>
-            <div class="container page-wrapper">
+
+            <div class="container page-wrapper" style="padding-top:24px;">
                 <div id="dashboard-stats-container"></div>
                 ${Components.filterBar(filters.type, filters.status)}
-                <div id="events-container">${Components.skeletonCards(3)}</div>
+                <div id="events-container">${Components.skeletonCards(6)}</div>
             </div>`;
 
         setTimeout(async () => {
             try {
                 const stats = await EventsAPI.getStats();
+
+                // Quick stats in hero
+                const qsTotal = document.getElementById('qs-total');
+                const qsLive = document.getElementById('qs-live');
+                const qsUpcoming = document.getElementById('qs-upcoming');
+                if (qsTotal) animateCount(qsTotal, stats.total);
+                if (qsLive) animateCount(qsLive, stats.live);
+                if (qsUpcoming) animateCount(qsUpcoming, stats.upcoming);
+
                 const statsContainer = document.getElementById('dashboard-stats-container');
                 if (statsContainer) {
                     statsContainer.innerHTML = Components.statsBar(stats);
                     if (window.lucide) lucide.createIcons();
                 }
             } catch (e) {}
-            
             loadDashboard();
         }, 0);
+    }
+
+    // Animated number counter
+    function animateCount(el, target) {
+        let current = 0;
+        const step = Math.max(1, Math.ceil(target / 20));
+        const timer = setInterval(() => {
+            current = Math.min(current + step, target);
+            el.textContent = current;
+            if (current >= target) clearInterval(timer);
+        }, 50);
     }
 
     async function loadDashboard() {
         const container = document.getElementById('events-container');
         if (!container) return;
-        container.innerHTML = Components.skeletonCards(3);
+        container.innerHTML = Components.skeletonCards(6);
         try {
             const events = await EventsAPI.getAll(filters);
-            container.innerHTML = events.length === 0
-                ? Components.emptyState()
-                : '<div class="events-grid">' + events.map((ev, i) => Components.eventCard(ev, i)).join('') + '</div>';
+            if (events.length === 0) {
+                container.innerHTML = Components.emptyState();
+            } else {
+                container.innerHTML = '<div class="events-grid">' + events.map((ev, i) => Components.eventCard(ev, i)).join('') + '</div>';
+            }
         } catch (e) {
-            container.innerHTML = Components.emptyState('Error', e.message);
+            container.innerHTML = Components.emptyState('Error loading events', e.message);
         }
         if (window.lucide) lucide.createIcons();
     }
@@ -131,7 +172,7 @@ const App = (() => {
             <div class="container page-wrapper" style="padding-top:40px;">
                 ${Components.skeletonCards(1)}
             </div>`;
-            
+
         setTimeout(async () => {
             try {
                 const event = await EventsAPI.getById(id);
@@ -153,7 +194,7 @@ const App = (() => {
         const stats = getSlotStats(event.slots);
         const user = IVAOAuth.getUser();
 
-        const slotsRows = event.slots.map((slot, i) => {
+        const slotsRows = (event.slots || []).map((slot, i) => {
             const isMySlot = user && String(slot.userId) === String(user.vid);
             const isBooked = !!slot.userId;
             let actionHtml = '';
@@ -167,7 +208,7 @@ const App = (() => {
                         <i data-lucide="check"></i> Book</button>`;
                 }
             } else if (!isBooked) {
-                actionHtml = '<span class="text-muted" style="font-size:.78rem;">Login to book</span>';
+                actionHtml = '<span style="font-size:.75rem;color:var(--text-muted);">Login to book</span>';
             }
 
             const assignedHtml = isBooked
@@ -176,7 +217,8 @@ const App = (() => {
                      <span class="slot-name">${escapeHtml(slot.userName)}</span>
                    </div>`
                 : '<span class="slot-empty">Available</span>';
-            const typeClass = slot.type.toLowerCase() === 'atc' ? 'atc' : 'pilot';
+
+            const typeClass = (slot.type || '').toLowerCase() === 'atc' ? 'atc' : 'pilot';
 
             return `<tr>
                 <td style="color:var(--text-muted);font-size:.78rem;">${i + 1}</td>
@@ -214,10 +256,10 @@ const App = (() => {
                         </div>
                         <h1 class="event-detail-title">${escapeHtml(event.title)}</h1>
                         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
-                            <span class="event-card-info-row">
+                            <span class="event-card-info-row" style="color:rgba(255,255,255,.75);">
                                 <i data-lucide="calendar"></i>${formatDateRange(event.dateStart, event.dateEnd)}
                             </span>
-                            <span class="event-card-info-row">
+                            <span class="event-card-info-row" style="color:rgba(255,255,255,.75);">
                                 <i data-lucide="plane"></i>${escapeHtml(event.departureIcao)} → ${escapeHtml(event.arrivalIcao)}
                             </span>
                         </div>
@@ -233,7 +275,7 @@ const App = (() => {
                         </div>
                         <div class="detail-card">
                             <div class="detail-card-title">
-                                <i data-lucide="users"></i> Slots
+                                <i data-lucide="users"></i> Flight Slots
                                 <span style="margin-left:auto;font-size:.75rem;background:var(--blue-bg);color:var(--ivao-accent);border:1px solid var(--border-blue);padding:2px 9px;border-radius:99px;font-weight:600;">
                                     ${stats.booked}/${stats.total} booked
                                 </span>
@@ -243,6 +285,7 @@ const App = (() => {
                                     <div class="slots-mini-fill" style="width:${stats.pct}%"></div>
                                 </div>
                             </div>
+                            ${(event.slots || []).length > 0 ? `
                             <table class="slots-table">
                                 <thead>
                                     <tr>
@@ -254,7 +297,7 @@ const App = (() => {
                                     </tr>
                                 </thead>
                                 <tbody>${slotsRows}</tbody>
-                            </table>
+                            </table>` : '<p style="color:var(--text-muted);font-size:.85rem;">No slots defined for this event.</p>'}
                         </div>
                     </div>
                     <div>
@@ -341,7 +384,7 @@ const App = (() => {
             <section class="page-hero">
                 <div class="container">
                     <h1 class="page-hero-title">${title}</h1>
-                    <p class="page-hero-sub">${isEdit ? 'Update event details' : 'Fill in the details to create a new event'}</p>
+                    <p class="page-hero-sub">${isEdit ? 'Update event details below' : 'Fill in the details to create a new event'}</p>
                 </div>
             </section>
             <div class="container page-wrapper">
@@ -352,7 +395,7 @@ const App = (() => {
                             <div class="form-group full">
                                 <label class="form-label">Title <span class="required">*</span></label>
                                 <input type="text" class="form-input" name="title" required
-                                    placeholder="e.g. Thailand Division RFE"
+                                    placeholder="e.g. Thailand Division RFE 2026"
                                     value="${escapeHtml(event?.title || '')}">
                             </div>
                             <div class="form-group full">
@@ -406,14 +449,16 @@ const App = (() => {
                         </div>
                     </div>
                     <div class="form-card">
-                        <div class="form-card-title"><i data-lucide="users"></i> Slots</div>
+                        <div class="form-card-title"><i data-lucide="users"></i> Flight Slots</div>
                         <div class="slot-builder" id="slot-builder">${slotsHtml}</div>
-                        <button type="button" class="add-slot-btn" onclick="App.addSlotRow()" style="margin-top:10px;">
+                        <button type="button" class="add-slot-btn" onclick="App.addSlotRow()" style="margin-top:12px;">
                             <i data-lucide="plus"></i> Add Slot
                         </button>
                     </div>
                     <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:8px;">
-                        <button type="button" class="btn btn-ghost" onclick="navigateTo('/')">Cancel</button>
+                        <button type="button" class="btn btn-ghost" onclick="navigateTo('/')">
+                            <i data-lucide="x"></i> Cancel
+                        </button>
                         <button type="submit" class="btn btn-primary btn-lg">
                             <i data-lucide="${isEdit ? 'save' : 'plus-circle'}"></i>
                             ${isEdit ? 'Save Changes' : 'Create Event'}
@@ -444,7 +489,7 @@ const App = (() => {
     async function bookSlot(eventId, slotIndex) {
         try {
             await EventsAPI.bookSlot(eventId, slotIndex);
-            showToast('Slot booked!', 'success');
+            showToast('Slot booked successfully! ✈️', 'success');
             route();
         } catch (e) {
             showToast('Failed to book: ' + e.message, 'error');
@@ -470,7 +515,8 @@ const App = (() => {
             </div>
             <div class="modal-body">
                 <p style="color:var(--text-secondary);font-size:.9rem;line-height:1.6;">
-                    Are you sure you want to delete this event? This action cannot be undone.
+                    Are you sure you want to delete this event?
+                    <br><span style="color:var(--red);font-size:.82rem;">This action cannot be undone.</span>
                 </p>
             </div>
             <div class="modal-footer">
@@ -533,16 +579,19 @@ const App = (() => {
         try {
             if (editId) {
                 await EventsAPI.update(editId, eventData);
-                showToast('Event updated!', 'success');
+                showToast('Event updated successfully!', 'success');
                 navigateTo('/event/' + editId);
             } else {
                 const created = await EventsAPI.create(eventData);
-                showToast('Event created!', 'success');
+                showToast('Event created successfully! ✈️', 'success');
                 navigateTo('/event/' + created.id);
             }
         } catch (e) {
             showToast('Failed: ' + e.message, 'error');
-            if (btn) { btn.disabled = false; btn.innerHTML = `<i data-lucide="${editId ? 'save' : 'plus-circle'}"></i> ${editId ? 'Save Changes' : 'Create Event'}`; }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="${editId ? 'save' : 'plus-circle'}"></i> ${editId ? 'Save Changes' : 'Create Event'}`;
+            }
             if (window.lucide) lucide.createIcons();
         }
     }
@@ -595,11 +644,10 @@ const App = (() => {
         await route();
 
         const loading = document.getElementById('loading-screen');
-        if (loading) setTimeout(() => loading.classList.add('hidden'), 400);
+        if (loading) setTimeout(() => loading.classList.add('hidden'), 500);
 
         if (window.lucide) lucide.createIcons();
 
-        // Fetch live count
         fetchLiveCount();
         setInterval(fetchLiveCount, 60_000);
     }

@@ -86,6 +86,23 @@ function timeUntil(dateStr) {
     return `${mins}m`;
 }
 
+function formatRelativeTime(dateStr) {
+    const now = new Date();
+    const target = new Date(dateStr);
+    const diff = target - now;
+    const isPast = diff < 0;
+    const absDiff = Math.abs(diff);
+
+    const days = Math.floor(absDiff / (1000 * 60 * 60 * 24));
+    const hours = Math.floor(absDiff / (1000 * 60 * 60));
+    const mins = Math.floor(absDiff / (1000 * 60));
+
+    if (days > 0) return isPast ? `${days}d ago` : `in ${days}d`;
+    if (hours > 0) return isPast ? `${hours}h ago` : `in ${hours}h`;
+    if (mins > 0) return isPast ? `${mins}m ago` : `in ${mins}m`;
+    return isPast ? 'just now' : 'soon';
+}
+
 // ── Event Status ───────────────────────────────────────────────
 function getEventStatus(event) {
     const now = new Date();

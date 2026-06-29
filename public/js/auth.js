@@ -1,14 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════
    auth.js — IVAO OAuth 2.0 + PKCE Authentication + Role Detection
+   Supports divisions: TH, IN, ID, XE
    ═══════════════════════════════════════════════════════════════ */
 
 // ── Staff Configuration ────────────────────────────────────────
-// Divisions whose staff members can manage events
-const STAFF_DIVISIONS = ['TH', 'XE', 'IN'];
+const STAFF_DIVISIONS = ['TH', 'XE', 'IN', 'ID'];
 
 const IVAOAuth = (() => {
-    // auth.js บรรทัด 6-7
-    const CLIENT_ID = '69a4c5c9-6472-45d0-8f41-6d3f0ed4a3f1'; // ← ใช้ตัวนี้ถ้านี่คือแอปจริงบน Vercel
+    const CLIENT_ID = '69a4c5c9-6472-45d0-8f41-6d3f0ed4a3f1';
     const REDIRECT_URI = window.location.origin;
     const AUTH_URL = 'https://sso.ivao.aero/authorize';
     const USER_URL = 'https://api.ivao.aero/v2/users/me';
@@ -51,7 +50,7 @@ const IVAOAuth = (() => {
             redirect_uri: REDIRECT_URI,
             code_challenge: challenge,
             code_challenge_method: 'S256',
-            scope: 'profile email'   // ← ต้องเป็นแค่นี้
+            scope: 'profile email'
         });
 
         window.location.href = `${AUTH_URL}?${params.toString()}`;
@@ -95,7 +94,7 @@ const IVAOAuth = (() => {
             window.history.replaceState({}, '', '/');
 
             await fetchUser();
-            showToast(`Welcome back, ${currentUser?.firstName || 'Pilot'}!`, 'success');
+            showToast(`Welcome back, ${currentUser?.firstName || 'Pilot'}! ✈️`, 'success');
             return true;
 
         } catch (err) {
@@ -127,20 +126,14 @@ const IVAOAuth = (() => {
             const data = await res.json();
 
             // ── Detect Staff Role ─────────────────────────────
-            // IVAO API can return staff info in several ways:
-            //   data.staff           — single staff object { divisionId, positionId, ... }
-            //   data.staffPositions   — array of staff positions
-            //   data.userStaffPositions — alternative key
             const staffPositions = data.staffPositions || data.userStaffPositions || [];
             const singleStaff = data.staff || null;
 
-            // Build a normalised list of all staff positions
             const allPositions = [...staffPositions];
             if (singleStaff && singleStaff.divisionId) {
                 allPositions.push(singleStaff);
             }
 
-            // Check if user holds a staff position in an allowed division
             const staffInAllowedDiv = allPositions.find(pos => {
                 const div = (pos.divisionId || pos.division || '').toUpperCase();
                 return STAFF_DIVISIONS.includes(div);
@@ -148,7 +141,6 @@ const IVAOAuth = (() => {
 
             const isStaffMember = !!staffInAllowedDiv || data.isStaff === true;
 
-            // Determine the staff role label for UI display
             let staffRole = null;
             if (staffInAllowedDiv) {
                 const posId = staffInAllowedDiv.staffPositionId || staffInAllowedDiv.positionId || staffInAllowedDiv.position || '';
@@ -167,7 +159,7 @@ const IVAOAuth = (() => {
                 staffPositions: allPositions,
                 isStaff: isStaffMember,
                 staffRole: staffRole,
-                isAdmin: isStaffMember   // alias for backward compat
+                isAdmin: isStaffMember
             };
 
             console.log(`✅ User loaded: VID ${currentUser.vid}, Staff: ${isStaffMember}${staffRole ? ' (' + staffRole + ')' : ''}`);
@@ -200,20 +192,30 @@ const IVAOAuth = (() => {
         if (!authArea) return;
 
         if (currentUser) {
-            const initials = (currentUser.firstName[0] || '') + (currentUser.lastName[0] || '');
+            const initials = ((currentUser.firstName[0] || '') + (currentUser.lastName[0] || '')).toUpperCase();
+
+            // Division badge color mapping
+            const divColors = {
+                TH: { bg: 'rgba(251,191,36,.12)', border: 'rgba(251,191,36,.35)', color: '#fbbf24' },
+                IN: { bg: 'rgba(251,146,60,.12)', border: 'rgba(251,146,60,.35)', color: '#fb923c' },
+                ID: { bg: 'rgba(248,113,113,.12)', border: 'rgba(248,113,113,.35)', color: '#f87171' },
+                XE: { bg: 'rgba(34,211,238,.12)', border: 'rgba(34,211,238,.35)', color: '#22d3ee' },
+            };
+            const dc = divColors[currentUser.division] || { bg: 'rgba(59,130,246,.12)', border: 'rgba(59,130,246,.35)', color: '#60a5fa' };
+
             const staffBadge = currentUser.isStaff
                 ? `<span class="staff-badge" title="Event Staff — ${escapeHtml(currentUser.staffRole || 'Staff')}">
-                     <i data-lucide="shield-check" style="width:12px;height:12px;"></i>
+                     <i data-lucide="shield-check" style="width:11px;height:11px;"></i>
                      ${escapeHtml(currentUser.staffRole || 'Staff')}
                    </span>`
-                : `<span class="member-badge" title="IVAO Member">
-                     <i data-lucide="user" style="width:12px;height:12px;"></i>
-                     Member
+                : `<span class="member-badge" title="IVAO Member — ${escapeHtml(currentUser.division || 'N/A')}">
+                     <i data-lucide="user" style="width:11px;height:11px;"></i>
+                     ${escapeHtml(currentUser.division || 'Member')}
                    </span>`;
 
             authArea.innerHTML = `
-                <div class="user-menu" onclick="document.getElementById('user-dropdown')?.classList.toggle('hidden')" title="${escapeHtml(currentUser.firstName)} ${escapeHtml(currentUser.lastName)} (${currentUser.vid})">
-                    <div class="user-avatar${currentUser.isStaff ? ' staff' : ''}">${escapeHtml(initials.toUpperCase())}</div>
+                <div class="user-menu" onclick="document.getElementById('user-dropdown')?.classList.toggle('hidden')" title="VID ${currentUser.vid}">
+                    <div class="user-avatar${currentUser.isStaff ? ' staff' : ''}">${escapeHtml(initials)}</div>
                     <div class="user-info">
                         <span class="user-name">${escapeHtml(currentUser.firstName)}</span>
                         ${staffBadge}
@@ -224,7 +226,6 @@ const IVAOAuth = (() => {
                 </button>
             `;
 
-            // Show create link only for staff members
             if (createLink) {
                 createLink.style.display = currentUser.isStaff ? 'flex' : 'none';
             }
@@ -243,10 +244,7 @@ const IVAOAuth = (() => {
 
     // ── Init ───────────────────────────────────────────────────
     async function init() {
-        // First try callback
         const wasCallback = await handleCallback();
-
-        // If not a callback, try restoring session
         if (!wasCallback) {
             const token = localStorage.getItem('ivao_token');
             if (token) {
@@ -265,12 +263,10 @@ const IVAOAuth = (() => {
         getUser: () => currentUser,
         isLoggedIn: () => !!currentUser,
         isStaff: () => currentUser?.isStaff || false,
-        isAdmin: () => currentUser?.isAdmin || false, // alias
+        isAdmin: () => currentUser?.isAdmin || false,
         getToken: () => localStorage.getItem('ivao_token')
     };
 })();
 
-// Make globally accessible
 window.IVAOAuth = IVAOAuth;
-
-console.log('✅ auth.js loaded');
+console.log('✅ auth.js loaded — STAFF_DIVISIONS:', STAFF_DIVISIONS);

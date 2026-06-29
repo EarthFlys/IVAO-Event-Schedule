@@ -7,12 +7,19 @@ const Components = (() => {
     function eventCard(event, index = 0) {
         const status = getEventStatus(event);
         const stats = getSlotStats(event.slots);
-        const delay = index * 0.06;
+        const delay = index * 0.055;
+
+        // Pick a subtle accent based on status
+        const accentBorder = status === 'live'
+            ? 'border-color: var(--green-border);'
+            : status === 'upcoming'
+                ? ''
+                : 'opacity: .85;';
 
         return `
-            <article class="event-card" style="animation-delay:${delay}s">
+            <article class="event-card" style="animation-delay:${delay}s; ${accentBorder}">
                 <div class="event-card-img-wrap">
-                    <img src="${escapeHtml(event.imageUrl || '/image/hero_banner.png')}" 
+                    <img src="${escapeHtml(event.imageUrl || '/image/hero_banner.png')}"
                          alt="${escapeHtml(event.title)}"
                          onerror="this.src='/image/hero_banner.png'">
                     <div class="event-card-route">
@@ -34,7 +41,11 @@ const Components = (() => {
                         </div>
                         <div class="event-card-info-row">
                             <i data-lucide="clock"></i>
-                            <span>${status === 'upcoming' ? 'Starts in ' + timeUntil(event.dateStart) : status === 'live' ? 'Ends in ' + timeUntil(event.dateEnd) : 'Event ended'}</span>
+                            <span>${
+                                status === 'upcoming' ? 'Starts in ' + timeUntil(event.dateStart)
+                                : status === 'live' ? '🔴 Ends in ' + timeUntil(event.dateEnd)
+                                : 'Event ended'
+                            }</span>
                         </div>
                     </div>
                     <div class="slots-mini">
@@ -48,7 +59,11 @@ const Components = (() => {
                     <button class="btn btn-primary btn-sm btn-full" onclick="navigateTo('/event/${event.id}')">
                         <i data-lucide="eye"></i> View Details
                     </button>
-                    ${window.IVAOAuth && window.IVAOAuth.isStaff() ? `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); App.deleteEvent('${event.id}')" title="Delete Event (Staff only)">
+                    ${window.IVAOAuth && window.IVAOAuth.isStaff() ? `
+                    <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); navigateTo('/edit/${event.id}')" title="Edit Event">
+                        <i data-lucide="pencil"></i>
+                    </button>
+                    <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); App.deleteEvent('${event.id}')" title="Delete Event">
                         <i data-lucide="trash-2"></i>
                     </button>` : ''}
                 </div>
@@ -60,19 +75,31 @@ const Components = (() => {
             <div class="stats-bar">
                 <div class="stat-card total">
                     <div class="stat-icon-wrap blue"><i data-lucide="calendar-range"></i></div>
-                    <div class="stat-body"><div class="stat-value">${stats.total}</div><div class="stat-label">Total Events</div></div>
+                    <div class="stat-body">
+                        <div class="stat-value">${stats.total}</div>
+                        <div class="stat-label">Total Events</div>
+                    </div>
                 </div>
                 <div class="stat-card upcoming">
                     <div class="stat-icon-wrap yellow"><i data-lucide="clock"></i></div>
-                    <div class="stat-body"><div class="stat-value">${stats.upcoming}</div><div class="stat-label">Upcoming</div></div>
+                    <div class="stat-body">
+                        <div class="stat-value">${stats.upcoming}</div>
+                        <div class="stat-label">Upcoming</div>
+                    </div>
                 </div>
                 <div class="stat-card live">
                     <div class="stat-icon-wrap green"><i data-lucide="radio"></i></div>
-                    <div class="stat-body"><div class="stat-value">${stats.live}</div><div class="stat-label">Live Now</div></div>
+                    <div class="stat-body">
+                        <div class="stat-value">${stats.live}</div>
+                        <div class="stat-label">Live Now</div>
+                    </div>
                 </div>
                 <div class="stat-card done">
                     <div class="stat-icon-wrap gray"><i data-lucide="check-circle-2"></i></div>
-                    <div class="stat-body"><div class="stat-value">${stats.completed}</div><div class="stat-label">Completed</div></div>
+                    <div class="stat-body">
+                        <div class="stat-value">${stats.completed}</div>
+                        <div class="stat-label">Completed</div>
+                    </div>
                 </div>
             </div>`;
     }
@@ -81,19 +108,24 @@ const Components = (() => {
         activeType = activeType || 'all';
         activeStatus = activeStatus || 'all';
         const types = ['all', 'Division Event', 'HQ Event', 'International Event', 'Special Operation'];
+
         return `
             <div class="filter-bar">
                 <div class="filter-bar-left">
-                    ${types.map(t => `<button class="filter-btn ${t === activeType ? 'active' : ''}" onclick="App.setFilter('type', '${t}')">${t === 'all' ? 'All Types' : t}</button>`).join('')}
+                    ${types.map(t => `
+                        <button class="filter-btn ${t === activeType ? 'active' : ''}" onclick="App.setFilter('type', '${t}')">
+                            ${t === 'all' ? 'All Types' : t}
+                        </button>`).join('')}
                 </div>
                 <div class="filter-bar-right">
                     <select class="select-input" id="filter-status" onchange="App.setFilter('status', this.value)">
                         <option value="all" ${activeStatus === 'all' ? 'selected' : ''}>All Status</option>
                         <option value="upcoming" ${activeStatus === 'upcoming' ? 'selected' : ''}>Upcoming</option>
-                        <option value="live" ${activeStatus === 'live' ? 'selected' : ''}>Live</option>
+                        <option value="live" ${activeStatus === 'live' ? 'selected' : ''}>Live Now</option>
                         <option value="completed" ${activeStatus === 'completed' ? 'selected' : ''}>Completed</option>
                     </select>
-                    <input type="text" class="search-input" id="filter-search" placeholder="Search events..." oninput="App.setFilter('search', this.value)">
+                    <input type="text" class="search-input" id="filter-search"
+                        placeholder="🔍 Search events..." oninput="App.setFilter('search', this.value)">
                 </div>
             </div>`;
     }
@@ -113,7 +145,20 @@ const Components = (() => {
         count = count || 3;
         let html = '<div class="events-grid">';
         for (let i = 0; i < count; i++) {
-            html += '<div class="event-card"><div class="skeleton" style="height:180px;border-radius:0;"></div><div style="padding:18px;"><div class="skeleton" style="height:14px;width:40%;margin-bottom:10px;"></div><div class="skeleton" style="height:18px;width:80%;margin-bottom:8px;"></div><div class="skeleton" style="height:14px;width:100%;margin-bottom:6px;"></div><div class="skeleton" style="height:36px;width:100%;margin-top:16px;"></div></div></div>';
+            html += `
+                <div class="event-card">
+                    <div class="skeleton" style="height:160px;border-radius:0;"></div>
+                    <div style="padding:18px;display:flex;flex-direction:column;gap:10px;">
+                        <div class="skeleton" style="height:13px;width:45%;border-radius:4px;"></div>
+                        <div class="skeleton" style="height:18px;width:85%;border-radius:4px;"></div>
+                        <div class="skeleton" style="height:13px;width:100%;border-radius:4px;"></div>
+                        <div class="skeleton" style="height:13px;width:70%;border-radius:4px;"></div>
+                        <div class="skeleton" style="height:4px;width:100%;border-radius:99px;margin-top:4px;"></div>
+                    </div>
+                    <div style="padding:12px 18px 16px;">
+                        <div class="skeleton" style="height:34px;border-radius:8px;"></div>
+                    </div>
+                </div>`;
         }
         html += '</div>';
         return html;
@@ -124,12 +169,17 @@ const Components = (() => {
         index = index || 0;
         return `
             <div class="slot-row" data-slot-index="${index}">
-                <input type="text" class="form-input slot-row-input" placeholder="Position (e.g. VTBD_TWR)" name="slot_position_${index}" value="${escapeHtml(slot.position || '')}">
+                <input type="text" class="form-input slot-row-input"
+                    placeholder="Position (e.g. VTBD_TWR)"
+                    name="slot_position_${index}"
+                    value="${escapeHtml(slot.position || '')}">
                 <select class="form-input slot-row-type" name="slot_type_${index}">
                     <option value="ATC" ${slot.type === 'ATC' ? 'selected' : ''}>ATC</option>
                     <option value="Pilot" ${slot.type === 'Pilot' ? 'selected' : ''}>Pilot</option>
                 </select>
-                <button type="button" class="slot-row-remove" onclick="this.closest('.slot-row').remove()"><i data-lucide="x"></i></button>
+                <button type="button" class="slot-row-remove" onclick="this.closest('.slot-row').remove()" title="Remove slot">
+                    <i data-lucide="x"></i>
+                </button>
             </div>`;
     }
 

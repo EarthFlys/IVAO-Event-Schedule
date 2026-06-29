@@ -1,16 +1,33 @@
 /* ═══════════════════════════════════════════════════════════════
-   planner.js — Work Planning System (Zone-based: IN / XE / TH)
+   planner.js — Work Planning System (Zone-based: TH / IN / ID / XE)
    ═══════════════════════════════════════════════════════════════ */
 
 const Planner = (() => {
 
     const ZONES = [
-        { key: 'IN', label: 'India', flag: '🇮🇳', badge: 'india', airports: ['VIDP', 'VABB', 'VOBL', 'VOMM'] },
-        { key: 'XE', label: 'Indo XE', flag: '🌏', badge: 'xe', airports: ['WADD', 'WIII', 'WBKK', 'WSSS'] },
-        { key: 'TH', label: 'Thailand', flag: '🇹🇭', badge: 'thailand', airports: ['VTBD', 'VTBS', 'VTCC', 'VTSP'] }
+        {
+            key: 'TH', label: 'Thailand', flag: '🇹🇭', badge: 'thailand',
+            color: 'var(--zone-th-color)',
+            airports: ['VTBD', 'VTBS', 'VTCC', 'VTSP']
+        },
+        {
+            key: 'IN', label: 'India', flag: '🇮🇳', badge: 'india',
+            color: 'var(--zone-in-color)',
+            airports: ['VIDP', 'VABB', 'VOBL', 'VOMM']
+        },
+        {
+            key: 'ID', label: 'Indonesia', flag: '🇮🇩', badge: 'indonesia',
+            color: 'var(--zone-id-color)',
+            airports: ['WIII', 'WADD', 'WRAP', 'WARR']
+        },
+        {
+            key: 'XE', label: 'Indo XE', flag: '🌏', badge: 'xe',
+            color: 'var(--zone-xe-color)',
+            airports: ['WBKK', 'WSSS', 'VVTS', 'RPLL']
+        }
     ];
 
-    let currentZone = 'IN';
+    let currentZone = 'TH';
     let tasks = [];
     let syncInterval = null;
     let isSyncing = false;
@@ -74,6 +91,7 @@ const Planner = (() => {
         try {
             tasks = await fetchTasks();
             lastSyncTime = new Date();
+            renderAllZoneCounts();
             renderCurrentZone();
             updateSyncUI(false);
         } catch (e) {
@@ -95,25 +113,31 @@ const Planner = (() => {
         return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     }
 
+    function renderAllZoneCounts() {
+        ZONES.forEach(z => {
+            const zoneTasks = tasks.filter(t => t.zone === z.key);
+            const countEl = document.getElementById(`zone-count-${z.key}`);
+            if (countEl) countEl.textContent = zoneTasks.length;
+        });
+    }
+
     // ── Render Main Page ──────────────────────────────────────
     function render(container) {
         container.innerHTML = buildPageHtml();
         if (window.lucide) lucide.createIcons();
 
-        // Attach tab handlers
         document.querySelectorAll('.zone-tab').forEach(tab => {
             tab.addEventListener('click', () => {
                 currentZone = tab.dataset.zone;
                 document.querySelectorAll('.zone-tab').forEach(t => t.classList.toggle('active', t.dataset.zone === currentZone));
+                document.querySelectorAll('.zone-panel').forEach(p => p.classList.toggle('active', p.id === `zone-panel-${currentZone}`));
                 renderCurrentZone();
                 if (window.lucide) lucide.createIcons();
             });
         });
 
-        // Initial sync
         sync();
 
-        // Auto-sync every 30s
         if (syncInterval) clearInterval(syncInterval);
         syncInterval = setInterval(() => sync(), 30_000);
     }
@@ -138,8 +162,9 @@ const Planner = (() => {
         return `
             <div class="planner-hero">
                 <div class="container">
-                    <h1 class="page-hero-title">Work Planning</h1>
-                    <p class="page-hero-sub">Zone-based task management for IVAO Event Staff — India · Indo XE · Thailand</p>
+                    <div class="page-hero-title">Work Planning</div>
+                    <p class="page-hero-sub" style="margin-bottom:20px;">Zone-based task management for IVAO Event Staff</p>
+
                     <div class="sync-bar">
                         <div class="sync-badge">
                             <span class="sync-dot" id="planner-sync-dot"></span>
@@ -149,6 +174,7 @@ const Planner = (() => {
                             <i data-lucide="refresh-cw"></i> Sync Now
                         </button>
                     </div>
+
                     <div class="zone-tabs">
                         ${tabsHtml}
                     </div>
@@ -165,21 +191,17 @@ const Planner = (() => {
         return `<div class="task-grid">
             ${[1,2,3].map(() => `
                 <div class="task-card">
-                    <div class="skeleton" style="height:16px;width:70%;"></div>
-                    <div class="skeleton" style="height:12px;width:40%;"></div>
-                    <div class="skeleton" style="height:40px;"></div>
-                    <div class="skeleton" style="height:30px;"></div>
+                    <div class="skeleton" style="height:16px;width:70%;border-radius:4px;"></div>
+                    <div class="skeleton" style="height:12px;width:40%;border-radius:4px;margin-top:8px;"></div>
+                    <div class="skeleton" style="height:40px;border-radius:8px;margin-top:12px;"></div>
+                    <div class="skeleton" style="height:32px;border-radius:6px;margin-top:8px;"></div>
                 </div>
             `).join('')}
         </div>`;
     }
 
     function renderCurrentZone() {
-        ZONES.forEach(z => {
-            const zoneTasks = tasks.filter(t => t.zone === z.key);
-            const countEl = document.getElementById(`zone-count-${z.key}`);
-            if (countEl) countEl.textContent = zoneTasks.length;
-        });
+        renderAllZoneCounts();
 
         const zone = ZONES.find(z => z.key === currentZone);
         if (!zone) return;
@@ -188,7 +210,6 @@ const Planner = (() => {
         if (!panel) return;
 
         const zoneTasks = tasks.filter(t => t.zone === currentZone);
-
         panel.innerHTML = buildZoneContent(zone, zoneTasks);
         if (window.lucide) lucide.createIcons();
     }
@@ -197,14 +218,13 @@ const Planner = (() => {
         const planned = zoneTasks.filter(t => t.status === 'planned').length;
         const inProgress = zoneTasks.filter(t => t.status === 'in-progress').length;
         const done = zoneTasks.filter(t => t.status === 'done').length;
-
         const isStaff = IVAOAuth.isStaff();
 
         const statsHtml = `
             <div class="zone-stats-row">
                 <div class="zone-stat">
                     <div class="zone-stat-icon total"><i data-lucide="clipboard-list"></i></div>
-                    <div><div class="zone-stat-value">${zoneTasks.length}</div><div class="zone-stat-label">Total</div></div>
+                    <div><div class="zone-stat-value">${zoneTasks.length}</div><div class="zone-stat-label">Total Tasks</div></div>
                 </div>
                 <div class="zone-stat">
                     <div class="zone-stat-icon planned"><i data-lucide="clock"></i></div>
@@ -245,7 +265,7 @@ const Planner = (() => {
                 <div class="zone-empty-desc">${isStaff ? 'Click "Add Task" to create the first task for this zone.' : 'No tasks have been assigned to this zone yet.'}</div>
             </div>`;
         } else {
-            taskCards = zoneTasks.map(task => buildTaskCard(task, zone)).join('');
+            taskCards = zoneTasks.map((task, i) => buildTaskCard(task, zone, i)).join('');
         }
 
         const addCardHtml = isStaff ? `
@@ -265,7 +285,7 @@ const Planner = (() => {
         `;
     }
 
-    function buildTaskCard(task, zone) {
+    function buildTaskCard(task, zone, index = 0) {
         const statusLabel = { planned: 'Planned', 'in-progress': 'In Progress', done: 'Done' }[task.status] || task.status;
         const isStaff = IVAOAuth.isStaff();
         const initials = (task.assignee || '??').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -294,7 +314,7 @@ const Planner = (() => {
         ` : '';
 
         return `
-            <div class="task-card ${zone.badge}" data-task-id="${task.id}" style="animation-delay:${Math.random() * 0.2}s">
+            <div class="task-card ${zone.badge}" data-task-id="${task.id}" style="animation-delay:${index * 0.05}s">
                 <div class="task-header">
                     <div class="task-title">${escapeHtml(task.title)}</div>
                     <span class="task-status ${task.status}">${statusLabel}</span>
@@ -360,7 +380,7 @@ const Planner = (() => {
 
         return `
             <div class="modal-header">
-                <h3 class="modal-title">${isEdit ? 'Edit Task' : 'Add New Task'}</h3>
+                <h3 class="modal-title">${isEdit ? '✏️ Edit Task' : '➕ Add New Task'}</h3>
                 <button class="modal-close" onclick="closeModal(event)"><i data-lucide="x"></i></button>
             </div>
             <div class="modal-body">
@@ -445,10 +465,10 @@ const Planner = (() => {
         try {
             if (editId) {
                 await updateTask(editId, data);
-                showToast('Task updated!', 'success');
+                showToast('Task updated successfully!', 'success');
             } else {
                 await createTask(data);
-                showToast('Task created!', 'success');
+                showToast('Task created successfully!', 'success');
             }
             const overlay = document.getElementById('modal-overlay');
             if (overlay) { overlay.classList.remove('active'); document.body.style.overflow = ''; }
@@ -462,7 +482,7 @@ const Planner = (() => {
     async function markDone(taskId) {
         try {
             await updateTask(taskId, { status: 'done' });
-            showToast('Marked as done ✓', 'success');
+            showToast('Task marked as done ✓', 'success');
             await sync();
         } catch (e) {
             showToast('Error: ' + e.message, 'error');
@@ -478,8 +498,8 @@ const Planner = (() => {
             </div>
             <div class="modal-body">
                 <p style="color:var(--text-secondary);font-size:.9rem;line-height:1.6;">
-                    Are you sure you want to delete "<strong>${escapeHtml(task?.title || 'this task')}</strong>"?
-                    This action cannot be undone.
+                    Are you sure you want to delete "<strong style="color:var(--text-primary);">${escapeHtml(task?.title || 'this task')}</strong>"?
+                    <br><span style="color:var(--red);font-size:.82rem;">This action cannot be undone.</span>
                 </p>
             </div>
             <div class="modal-footer">
@@ -504,9 +524,7 @@ const Planner = (() => {
         }
     }
 
-    function manualSync() {
-        sync();
-    }
+    function manualSync() { sync(); }
 
     function destroy() {
         if (syncInterval) { clearInterval(syncInterval); syncInterval = null; }
@@ -526,4 +544,4 @@ const Planner = (() => {
 })();
 
 window.Planner = Planner;
-console.log('✅ planner.js loaded');
+console.log('✅ planner.js loaded — Zones: TH, IN, ID, XE');
