@@ -21,7 +21,7 @@ const Planner = (() => {
             airports: ['WIII', 'WADD', 'WRAP', 'WARR']
         },
         {
-            key: 'XE', label: 'Indo XE', flag: '🌏', badge: 'xe',
+            key: 'XE', label: 'XE', flag: '🌏', badge: 'xe',
             color: 'var(--zone-xe-color)',
             airports: ['WBKK', 'WSSS', 'VVTS', 'RPLL']
         }

@@ -87,7 +87,7 @@ const App = (() => {
                                 IVAO Event Department
                             </div>
                             <h1 class="hero-title">Event Dashboard</h1>
-                            <p class="hero-subtitle">Browse and manage virtual aviation events across Thailand, India, Indonesia & Indo XE divisions.</p>
+                            <p class="hero-subtitle">Browse and manage virtual aviation events across Thailand, India, Indonesia & XE divisions.</p>
                             <div class="hero-stats-row" id="hero-quick-stats">
                                 <div class="hero-stat">
                                     <div class="hero-stat-value" id="qs-total">--</div>
